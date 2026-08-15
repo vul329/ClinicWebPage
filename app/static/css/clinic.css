@@ -1,0 +1,67 @@
+/* 診所系統專用樣式 */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --font-sans: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --primary: #0d9488;
+  --primary-dark: #0f766e;
+  --primary-light: #ccfbf1;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #f8fafc;
+  color: #1e293b;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 靜態簡潔指示點 */
+.status-badge {
+  display: inline-block;
+  border-radius: 9999px;
+}
+
+/* 滾動條美化 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* 隱藏 Alpine.js 尚未加載時的閃爍 */
+[x-cloak] {
+  display: none !important;
+}
+
+/* 標籤快捷按鈕點擊微反饋 */
+.quick-tag {
+  transition: all 0.15s ease-in-out;
+}
+.quick-tag:active {
+  transform: scale(0.95);
+}
+
+/* 診所卡片風格 */
+.clinic-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+  border-radius: 0.75rem;
+}
+
+/* 表格懸停高亮 */
+.clinic-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+.clinic-table tbody tr:hover {
+  background-color: #f8fafc;
+}

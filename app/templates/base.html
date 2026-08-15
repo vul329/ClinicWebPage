@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="h-full bg-slate-50">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page_title }} - 診所內部管理系統</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              200: '#99f6e4',
+              300: '#5eead4',
+              400: '#2dd4bf',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="/static/css/clinic.css">
+
+  <!-- Alpine.js -->
+  <script defer src="https://unpkg.com/alpinejs@3.13.5/dist/cdn.min.js"></script>
+</head>
+<body class="h-full flex flex-col font-sans text-slate-800 antialiased" x-data="globalApp()" @toast.window="showToast($event.detail)">
+
+  <!-- 頂部導航列 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between h-16 items-center">
+        
+        <!-- 診所品牌與標誌 -->
+        <div class="flex items-center space-x-3">
+          <a href="/" class="flex items-center space-x-2.5 group">
+            <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-sm shadow-brand-200 group-hover:bg-brand-700 transition">
+              <i data-lucide="cross" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <span class="text-lg font-bold text-slate-900 tracking-tight block leading-tight">診所內部管理系統</span>
+              <span class="text-xs text-brand-600 font-medium tracking-wide">CLINIC ASSISTANT</span>
+            </div>
+          </a>
+        </div>
+
+        <!-- 導航連結選單 -->
+        <nav class="hidden md:flex items-center space-x-1">
+          <a href="/" 
+             class="px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center space-x-1.5 {% if active_nav == 'home' %}bg-brand-50 text-brand-700 font-semibold{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>首頁儀表板</span>
+          </a>
+
+          <a href="/prescriptions" 
+             class="px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center space-x-1.5 {% if active_nav == 'prescriptions' %}bg-brand-50 text-brand-700 font-semibold{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+            <i data-lucide="pill" class="w-4 h-4"></i>
+            <span>慢箋領藥提醒</span>
+          </a>
+
+          <a href="/settings" 
+             class="px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center space-x-1.5 {% if active_nav == 'settings' %}bg-brand-50 text-brand-700 font-semibold{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+            <span>系統設定與備份</span>
+          </a>
+        </nav>
+
+        <!-- 今日日期與狀態 -->
+        <div class="flex items-center space-x-4">
+          <div class="hidden sm:flex items-center space-x-2 text-xs text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+            <span id="current-datetime">載入中...</span>
+          </div>
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
+            <span class="w-1.5 h-1.5 mr-1.5 bg-emerald-500 rounded-full"></span>
+            內部本機運行中
+          </span>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區塊 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- 頁尾 -->
+  <footer class="bg-white border-t border-slate-200 mt-auto py-4">
+    <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400 flex flex-col sm:flex-row justify-between items-center gap-2">
+      <div>診所專用輕量化管理系統 &copy; 2026</div>
+      <div class="text-slate-400">資料庫存放於本機 SQLite (clinic.db)</div>
+    </div>
+  </footer>
+
+  <!-- 全域 Toast 通知元件 (Alpine.js) -->
+  <div class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none" x-cloak>
+    <template x-for="t in toasts" :key="t.id">
+      <div class="pointer-events-auto flex items-center px-4 py-3 rounded-lg shadow-lg text-sm transition transform duration-200"
+           :class="{
+             'bg-emerald-600 text-white': t.type === 'success',
+             'bg-rose-600 text-white': t.type === 'error',
+             'bg-amber-600 text-white': t.type === 'warning',
+             'bg-slate-800 text-white': !t.type || t.type === 'info'
+           }">
+        <span x-text="t.message" class="font-medium"></span>
+      </div>
+    </template>
+  </div>
+
+  <script>
+    // 全域 Alpine 控制器
+    function globalApp() {
+      return {
+        toasts: [],
+        showToast(detail) {
+          const id = Date.now();
+          const item = {
+            id: id,
+            message: typeof detail === 'string' ? detail : detail.message,
+            type: detail.type || 'success'
+          };
+          this.toasts.push(item);
+          setTimeout(() => {
+            this.toasts = this.toasts.filter(t => t.id !== id);
+          }, 3500);
+        }
+      }
+    }
+
+    // 格式化今日日期
+    function updateClock() {
+      const now = new Date();
+      const options = { year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' };
+      const dateStr = now.toLocaleDateString('zh-TW', options);
+      const timeStr = now.toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' });
+      const el = document.getElementById('current-datetime');
+      if (el) el.textContent = `${dateStr} ${timeStr}`;
+    }
+    updateClock();
+    setInterval(updateClock, 30000);
+
+    // 渲染圖標
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

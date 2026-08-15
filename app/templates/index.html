@@ -1,0 +1,395 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div x-data="dashboardApp()" class="space-y-8">
+
+  <!-- 頂部歡迎與提醒 Banner -->
+  <div class="bg-gradient-to-r from-brand-700 to-teal-800 rounded-2xl p-6 text-white shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div>
+      <div class="flex items-center space-x-2">
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/20 text-white backdrop-blur-xs">
+          診所內部工作台
+        </span>
+        <span class="text-teal-100 text-sm">今日日期：{{ stats.today }}</span>
+      </div>
+      <h1 class="text-2xl font-bold mt-1 tracking-tight">歡迎使用診所資訊管理系統</h1>
+      <p class="text-teal-100 text-sm mt-0.5">即時掌握慢箋領藥提醒、病患聯絡狀態與診所內部作業</p>
+    </div>
+  </div>
+
+  <!-- 統計指標卡片 -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    
+    <!-- 卡片 1: 待通知人數 (紅) -->
+    <div class="clinic-card p-5 border-l-4 border-l-rose-500 flex items-center justify-between">
+      <div>
+        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">今日/逾期 待通知</p>
+        <h3 class="text-3xl font-extrabold text-rose-600 mt-1 flex items-center gap-2">
+          {{ stats.urgent_count }}
+        </h3>
+        <p class="text-xs text-slate-400 mt-1">需電話聯絡病患回診領藥</p>
+      </div>
+      <div class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+        <i data-lucide="bell-ring" class="w-6 h-6"></i>
+      </div>
+    </div>
+
+    <!-- 卡片 2: 3天內即將到期 (黃) -->
+    <div class="clinic-card p-5 border-l-4 border-l-amber-500 flex items-center justify-between">
+      <div>
+        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">3 天內即將到期</p>
+        <h3 class="text-3xl font-extrabold text-amber-600 mt-1">{{ stats.upcoming_count }}</h3>
+        <p class="text-xs text-slate-400 mt-1">可提早準備備藥</p>
+      </div>
+      <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+        <i data-lucide="clock" class="w-6 h-6"></i>
+      </div>
+    </div>
+
+    <!-- 卡片 3: 列管慢箋總數 (綠/藍) -->
+    <div class="clinic-card p-5 border-l-4 border-l-brand-500 flex items-center justify-between">
+      <div>
+        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">總列管慢箋數</p>
+        <h3 class="text-3xl font-extrabold text-slate-800 mt-1">{{ stats.total_prescriptions }}</h3>
+        <p class="text-xs text-slate-400 mt-1">目前系統登記總人數</p>
+      </div>
+      <div class="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+        <i data-lucide="users" class="w-6 h-6"></i>
+      </div>
+    </div>
+
+    <!-- 卡片 4: 本月已完成領藥 (翠綠) -->
+    <div class="clinic-card p-5 border-l-4 border-l-emerald-500 flex items-center justify-between">
+      <div>
+        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">本月已完成領藥</p>
+        <h3 class="text-3xl font-extrabold text-emerald-600 mt-1">{{ stats.monthly_dispensed_count }}</h3>
+        <p class="text-xs text-slate-400 mt-1">人次紀錄</p>
+      </div>
+      <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+        <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 重點通知區塊：可通知領藥病患名冊 -->
+  <div class="clinic-card overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-center space-x-2.5">
+        <div class="w-2.5 h-2.5 rounded-full bg-rose-500"></div>
+        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <span>今日可通知領藥名冊</span>
+          <span class="text-xs font-normal px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold">
+            {{ stats.urgent_patients|length }} 筆待處理
+          </span>
+        </h2>
+      </div>
+      <a href="/prescriptions" class="text-sm font-medium text-brand-600 hover:text-brand-700 flex items-center gap-1">
+        <span>檢視完整慢箋清單</span>
+        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+      </a>
+    </div>
+
+    {% if stats.urgent_patients %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm text-slate-600 clinic-table">
+        <thead class="bg-slate-100 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+          <tr>
+            <th class="px-6 py-3.5">病患姓名</th>
+            <th class="px-6 py-3.5">電話</th>
+            <th class="px-6 py-3.5">處方藥名</th>
+            <th class="px-6 py-3.5">提醒日期 / 逾期天數</th>
+            <th class="px-6 py-3.5">目前狀態</th>
+            <th class="px-6 py-3.5 text-right">快捷操作</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 bg-white">
+          {% for p in stats.urgent_patients %}
+          <tr class="hover:bg-rose-50/40 transition">
+            <td class="px-6 py-4 font-semibold text-slate-900 flex items-center gap-2">
+              <div class="w-7 h-7 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center text-xs font-bold">
+                {{ p.patient_name[0] }}
+              </div>
+              <span>{{ p.patient_name }}</span>
+            </td>
+            <td class="px-6 py-4 font-mono text-slate-600">
+              {{ p.phone or '-' }}
+            </td>
+            <td class="px-6 py-4">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-teal-50 text-teal-700 border border-teal-200">
+                {{ p.drug_name }}
+              </span>
+            </td>
+            <td class="px-6 py-4">
+              <div class="font-medium text-slate-800">{{ p.reminder_date }}</div>
+              {% if p.remaining_days < 0 %}
+                <span class="inline-flex items-center text-xs font-bold text-rose-600">
+                  <i data-lucide="alert-triangle" class="w-3.5 h-3.5 mr-1"></i> 已逾期 {{ -p.remaining_days }} 天
+                </span>
+              {% else %}
+                <span class="inline-flex items-center text-xs font-bold text-rose-600">
+                  <i data-lucide="alert-circle" class="w-3.5 h-3.5 mr-1"></i> 今日到達提醒日
+                </span>
+              {% endif %}
+            </td>
+            <td class="px-6 py-4">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">
+                <span class="w-1.5 h-1.5 mr-1.5 bg-rose-500 rounded-full"></span>
+                {{ p.status }}
+              </span>
+            </td>
+            <td class="px-6 py-4 text-right whitespace-nowrap">
+              <!-- 一鍵標記已聯絡 -->
+              <button @click="markContacted({{ p.id }}, '{{ p.patient_name }}')"
+                      type="button" 
+                      class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 hover:text-brand-700 transition shadow-2xs">
+                標記已聯絡
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="py-12 text-center text-slate-400">
+      <i data-lucide="check-circle" class="w-10 h-10 mx-auto text-emerald-400 mb-2"></i>
+      <p class="text-base font-medium text-slate-600">目前沒有逾期或待通知的慢箋！</p>
+      <p class="text-xs text-slate-400 mt-1">所有病患皆已聯絡或尚未到達提醒日期。</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- 功能模組入口區塊 -->
+  <div>
+    <h2 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+      <i data-lucide="grid" class="w-5 h-5 text-brand-600"></i>
+      <span>診所功能模組</span>
+    </h2>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      
+      <!-- 模組 1: 慢箋領藥提醒 (核心已啟用) -->
+      <div class="clinic-card p-6 border-2 border-brand-500/30 hover:border-brand-500 transition shadow-sm hover:shadow-md flex flex-col justify-between group">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-12 h-12 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center group-hover:scale-105 transition">
+              <i data-lucide="pill" class="w-6 h-6"></i>
+            </div>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+              啟用中
+            </span>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 group-hover:text-brand-700 transition">慢箋領藥提醒</h3>
+          <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+            管理慢性病連續處方箋、剩餘天數即時提醒、一鍵完成領藥展延、完整領藥歷史紀錄與快速搜尋。
+          </p>
+        </div>
+        <div class="mt-6 pt-4 border-t border-slate-100">
+          <a href="/prescriptions" class="w-full inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-brand-600 text-white font-medium text-sm hover:bg-brand-700 transition shadow-sm">
+            <span>進入慢箋管理</span>
+            <i data-lucide="arrow-right" class="w-4 h-4 ml-1.5"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- 模組 2: 診所排班 (預留模組) -->
+      <div class="clinic-card p-6 opacity-75 bg-slate-50/60 border border-slate-200 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-12 h-12 rounded-xl bg-slate-200 text-slate-500 flex items-center justify-center">
+              <i data-lucide="calendar" class="w-6 h-6"></i>
+            </div>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-200 text-slate-600">
+              即將推出
+            </span>
+          </div>
+          <h3 class="text-lg font-bold text-slate-700">診所排班管理</h3>
+          <p class="text-sm text-slate-400 mt-2 leading-relaxed">
+            醫師與護理人員早晚班輪替表、休假登記與班表月曆檢視（保留後續擴充）。
+          </p>
+        </div>
+        <div class="mt-6 pt-4 border-t border-slate-200/60">
+          <button disabled class="w-full px-4 py-2.5 rounded-xl bg-slate-200 text-slate-400 font-medium text-sm cursor-not-allowed">
+            暫未開放
+          </button>
+        </div>
+      </div>
+
+      <!-- 模組 3: 衛教資料 (預留模組) -->
+      <div class="clinic-card p-6 opacity-75 bg-slate-50/60 border border-slate-200 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-12 h-12 rounded-xl bg-slate-200 text-slate-500 flex items-center justify-center">
+              <i data-lucide="book-open" class="w-6 h-6"></i>
+            </div>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-200 text-slate-600">
+              即將推出
+            </span>
+          </div>
+          <h3 class="text-lg font-bold text-slate-700">衛教資料庫</h3>
+          <p class="text-sm text-slate-400 mt-2 leading-relaxed">
+            高血壓、糖尿病、生活作息衛教文章與用藥須知快速列印與查閱（保留後續擴充）。
+          </p>
+        </div>
+        <div class="mt-6 pt-4 border-t border-slate-200/60">
+          <button disabled class="w-full px-4 py-2.5 rounded-xl bg-slate-200 text-slate-400 font-medium text-sm cursor-not-allowed">
+            暫未開放
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 一鍵領藥 Modal (Dashboard 快速操作共用) -->
+  <div x-show="isRefillModalOpen" 
+       x-cloak
+       class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <span class="p-1.5 bg-emerald-100 text-emerald-700 rounded-lg">
+            <i data-lucide="pill" class="w-5 h-5"></i>
+          </span>
+          <span>完成領藥並展延下次提醒</span>
+        </h3>
+        <button type="button" @click="isRefillModalOpen = false" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-4 text-sm">
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+          <div class="flex justify-between">
+            <span class="text-slate-500">病患姓名：</span>
+            <span class="font-bold text-slate-800" x-text="refillTarget.patient_name"></span>
+          </div>
+          <div class="flex justify-between mt-1">
+            <span class="text-slate-500">領取藥品：</span>
+            <span class="font-medium text-teal-700" x-text="refillTarget.drug_name"></span>
+          </div>
+          <div class="flex justify-between mt-1">
+            <span class="text-slate-500">領藥日期：</span>
+            <span class="font-medium text-slate-700" x-text="refillForm.dispense_date"></span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">選擇下一次提醒週期：</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" 
+                    @click="refillForm.interval = 25; refillForm.custom_date = ''"
+                    :class="refillForm.interval === 25 && !refillForm.custom_date ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'"
+                    class="py-2.5 px-3 rounded-xl border text-xs font-semibold transition">
+              25 天 (預設第2次領藥)
+            </button>
+            <button type="button" 
+                    @click="refillForm.interval = 53; refillForm.custom_date = ''"
+                    :class="refillForm.interval === 53 && !refillForm.custom_date ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'"
+                    class="py-2.5 px-3 rounded-xl border text-xs font-semibold transition">
+              53 天 (第3次領藥)
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">或自行設定下一次提醒日期：</label>
+          <input type="date" 
+                 x-model="refillForm.custom_date"
+                 class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:outline-hidden">
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">本次領藥註記 (選填)：</label>
+          <input type="text" 
+                 x-model="refillForm.notes"
+                 placeholder="例：定期領藥完成、已衛教血壓注意事項..." 
+                 class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:outline-hidden">
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end space-x-2 pt-3 border-t border-slate-100">
+        <button type="button" @click="isRefillModalOpen = false" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">
+          取消
+        </button>
+        <button type="button" @click="submitRefill()" class="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm">
+          確認完成領藥
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function dashboardApp() {
+    return {
+      isRefillModalOpen: false,
+      refillTarget: { id: null, patient_name: '', drug_name: '', default_interval_days: 25 },
+      refillForm: {
+        interval: 25,
+        custom_date: '',
+        dispense_date: new Date().toISOString().split('T')[0],
+        notes: '定期領藥完成'
+      },
+
+      async markContacted(id, name) {
+        try {
+          const form = new FormData();
+          form.append('new_status', '已聯絡病患');
+          const res = await fetch(`/api/prescriptions/${id}/quick-status`, {
+            method: 'POST',
+            body: form
+          });
+          if (res.ok) {
+            this.$dispatch('toast', { message: `已將 ${name} 標記為「已聯絡病患」`, type: 'success' });
+            setTimeout(() => window.location.reload(), 400);
+          }
+        } catch (e) {
+          this.$dispatch('toast', { message: '操作失敗', type: 'error' });
+        }
+      },
+
+      openRefillModal(id, name, drug, defaultInterval) {
+        this.refillTarget = { id, patient_name: name, drug_name: drug, default_interval_days: defaultInterval || 25 };
+        this.refillForm = {
+          interval: defaultInterval || 25,
+          custom_date: '',
+          dispense_date: new Date().toISOString().split('T')[0],
+          notes: '定期領藥完成'
+        };
+        this.isRefillModalOpen = true;
+        this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+      },
+
+      async submitRefill() {
+        try {
+          const body = {
+            next_interval_days: this.refillForm.interval,
+            custom_next_date: this.refillForm.custom_date || null,
+            dispense_date: this.refillForm.dispense_date,
+            drug_name: this.refillTarget.drug_name,
+            history_notes: this.refillForm.notes,
+            reset_status: '空白'
+          };
+          const res = await fetch(`/api/prescriptions/${this.refillTarget.id}/refill`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+          if (res.ok) {
+            this.isRefillModalOpen = false;
+            this.$dispatch('toast', { message: `已完成 ${this.refillTarget.patient_name} 領藥並展延下次提醒！`, type: 'success' });
+            setTimeout(() => window.location.reload(), 600);
+          }
+        } catch (e) {
+          this.$dispatch('toast', { message: '領藥失敗，請稍候再試', type: 'error' });
+        }
+      }
+    };
+  }
+</script>
+{% endblock %}
