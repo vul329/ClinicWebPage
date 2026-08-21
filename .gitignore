@@ -12,3 +12,6 @@ build/
 dist/
 .idea/
 .vscode/
+*.log
+temp_*
+

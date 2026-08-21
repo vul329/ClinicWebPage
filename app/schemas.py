@@ -69,3 +69,31 @@ class PresetItemOut(PresetItemBase):
     id: int
     is_system: bool
     model_config = ConfigDict(from_attributes=True)
+
+
+class EducationArticleBase(BaseModel):
+    title: str
+    content: str
+    tags: Optional[str] = ""
+    is_pinned: Optional[bool] = False
+    sort_order: Optional[int] = 0
+
+class EducationArticleCreate(EducationArticleBase):
+    pass
+
+class EducationArticleUpdate(BaseModel):
+    title: Optional[str] = None
+    content: Optional[str] = None
+    tags: Optional[str] = None
+    is_pinned: Optional[bool] = None
+    sort_order: Optional[int] = None
+
+class EducationArticleOut(EducationArticleBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+class ReorderArticlesRequest(BaseModel):
+    ordered_ids: List[int]
+

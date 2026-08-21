@@ -63,3 +63,17 @@ class PresetItem(Base):
     name = Column(String(100), nullable=False)
     sort_order = Column(Integer, default=0)
     is_system = Column(Boolean, default=False)
+
+
+class EducationArticle(Base):
+    __tablename__ = "education_articles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(255), nullable=False, index=True)
+    content = Column(Text, nullable=False, default="")  # HTML 富文本內容
+    tags = Column(String(255), nullable=True, default="")  # 逗號分隔的 Hashtags，如 "高血壓,飲食衛教"
+    is_pinned = Column(Boolean, default=False, index=True)  # 是否置頂
+    sort_order = Column(Integer, default=0, index=True)  # 排序順序 (數字越小越前)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+

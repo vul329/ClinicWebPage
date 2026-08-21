@@ -5,10 +5,8 @@ import threading
 import time
 import webbrowser
 import winreg
+import traceback
 from pathlib import Path
-from PIL import Image, ImageDraw
-import pystray
-from pystray import MenuItem as item, Menu
 
 # 確保路徑設定正確
 if getattr(sys, 'frozen', False):
@@ -19,8 +17,45 @@ else:
 os.chdir(current_dir)
 sys.path.insert(0, str(current_dir))
 
-from app.main import app
-import uvicorn
+LOG_FILE = current_dir / "clinic_startup.log"
+
+def log_debug(msg: str):
+    try:
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n")
+    except Exception:
+        pass
+
+log_debug("--- Starting Clinic Management System ---")
+
+# =========================================================================
+# 關鍵修正：Windows --noconsole 模式下 sys.stdout/stderr 為 None，
+# 需重導向至虛擬串流以防止 uvicorn logging formatter (isatty) 崩潰
+# =========================================================================
+class NullStream:
+    def write(self, text):
+        pass
+    def flush(self):
+        pass
+    def isatty(self):
+        return False
+
+if sys.stdout is None:
+    sys.stdout = NullStream()
+if sys.stderr is None:
+    sys.stderr = NullStream()
+if sys.stdin is None:
+    sys.stdin = NullStream()
+
+try:
+    from PIL import Image, ImageDraw
+    import pystray
+    from pystray import MenuItem as item, Menu
+    import uvicorn
+    from app.main import app
+    log_debug("Modules imported successfully.")
+except Exception as e:
+    log_debug(f"Module import error: {traceback.format_exc()}")
 
 REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
 REG_KEY_NAME = "ClinicManagementSystemHost"
@@ -78,8 +113,26 @@ def toggle_autostart(icon, item):
             icon.notify(f"設定失敗: {e}", "診所管理系統")
 
 
+def ensure_firewall_rule():
+    """自動為 8000 埠建立 Windows 防火牆允許規則 (允許其他診間電腦連線)"""
+    try:
+        import subprocess
+        chk = subprocess.run(
+            'netsh advfirewall firewall show rule name="診所管理系統 (8000)"',
+            shell=True, capture_output=True, text=True
+        )
+        if "診所管理系統" not in chk.stdout:
+            subprocess.run(
+                'netsh advfirewall firewall add rule name="診所管理系統 (8000)" dir=in action=allow protocol=TCP localport=8000 profile=private,domain',
+                shell=True, capture_output=True
+            )
+            log_debug("Firewall rule added.")
+    except Exception as e:
+        log_debug(f"Firewall rule error: {e}")
+
+
 def create_tray_icon_image():
-    """使用 Pillow 動態繪製醫療十字圖示 (綠底白十字)"""
+    """使用 Pillow 繪製診所十字圖示 (綠底白十字)"""
     size = 64
     image = Image.new('RGBA', (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
@@ -89,10 +142,8 @@ def create_tray_icon_image():
     
     # 白色十字
     cross_color = (255, 255, 255, 255)
-    # 直槓
-    draw.rectangle([25, 12, 39, 52], fill=cross_color)
-    # 橫槓
-    draw.rectangle([12, 25, 52, 39], fill=cross_color)
+    draw.rectangle([25, 12, 39, 52], fill=cross_color)  # 直槓
+    draw.rectangle([12, 25, 52, 39], fill=cross_color)  # 橫槓
     
     return image
 
@@ -104,10 +155,20 @@ class ServerThread(threading.Thread):
         self.server = None
 
     def run(self):
-        # 監聽 0.0.0.0 支援診所全區網連線
-        config = uvicorn.Config(app=app, host="0.0.0.0", port=8000, log_level="warning")
-        self.server = uvicorn.Server(config)
-        self.server.run()
+        try:
+            log_debug("Starting uvicorn server in ServerThread on 0.0.0.0:8000...")
+            config = uvicorn.Config(
+                app=app,
+                host="0.0.0.0",
+                port=8000,
+                log_config=None,
+                access_log=False
+            )
+            self.server = uvicorn.Server(config)
+            self.server.run()
+            log_debug("Uvicorn server stopped.")
+        except Exception as e:
+            log_debug(f"Uvicorn ServerThread Exception: {traceback.format_exc()}")
 
     def stop(self):
         if self.server:
@@ -138,6 +199,7 @@ def copy_lan_url(icon=None, item=None):
 
 def exit_action(icon, item):
     """關閉系統並結束背景伺服器"""
+    log_debug("Exiting application...")
     if icon:
         icon.stop()
     server_thread.stop()
@@ -145,40 +207,51 @@ def exit_action(icon, item):
 
 
 if __name__ == "__main__":
-    local_ip = get_local_ip()
+    try:
+        local_ip = get_local_ip()
+        log_debug(f"Detected local IP: {local_ip}")
 
-    # 若 8000 埠已在執行，直接開啟網頁並退出，避免重複啟動
-    if is_port_in_use(8000):
-        webbrowser.open("http://127.0.0.1:8000")
-        sys.exit(0)
+        # 若 8000 埠已在執行，直接開啟網頁並退出
+        if is_port_in_use(8000):
+            log_debug("Port 8000 is in use, opening browser and exiting.")
+            webbrowser.open("http://127.0.0.1:8000")
+            sys.exit(0)
 
-    # 1. 啟動背景伺服器 (支援 0.0.0.0 區網)
-    server_thread.start()
+        # 嘗試設定防火牆允許區網入站
+        ensure_firewall_rule()
 
-    # 2. 自動延遲開啟本機瀏覽器
-    threading.Thread(target=lambda: (time.sleep(1.2), open_browser()), daemon=True).start()
+        # 1. 啟動背景伺服器 (0.0.0.0)
+        server_thread.start()
+        log_debug("ServerThread started.")
 
-    # 3. 建立常駐右下角系統匣圖示 (System Tray)
-    icon_image = create_tray_icon_image()
+        # 2. 自動延遲開啟本機瀏覽器
+        threading.Thread(target=lambda: (time.sleep(1.5), open_browser()), daemon=True).start()
 
-    menu = Menu(
-        item(f"🩺 診所管理系統 (主機運行中)", None, enabled=False),
-        item(f"📡 區網連線 IP: {local_ip}", None, enabled=False),
-        Menu.SEPARATOR,
-        item("🌐 開啟系統網頁", open_browser, default=True),
-        item("📋 複製其他電腦連線網址", copy_lan_url),
-        Menu.SEPARATOR,
-        item("⚙️ 開機自動啟動", toggle_autostart, checked=lambda item: is_autostart_enabled()),
-        Menu.SEPARATOR,
-        item("❌ 結束診所系統", exit_action)
-    )
+        # 3. 建立常駐右下角系統匣圖示
+        icon_image = create_tray_icon_image()
 
-    tray_icon = pystray.Icon(
-        name="ClinicApp",
-        icon=icon_image,
-        title=f"診所內部管理系統 (主機連線網址: http://{local_ip}:8000)",
-        menu=menu
-    )
+        menu = Menu(
+            item(f"🩺 星澤診所管理系統 (主機運行中)", None, enabled=False),
+            item(f"📡 區網連線 IP: {local_ip}", None, enabled=False),
+            Menu.SEPARATOR,
+            item("🌐 開啟系統網頁", open_browser, default=True),
+            item("📋 複製其他電腦連線網址", copy_lan_url),
+            Menu.SEPARATOR,
+            item("⚙️ 開機自動啟動", toggle_autostart, checked=lambda item: is_autostart_enabled()),
+            Menu.SEPARATOR,
+            item("❌ 結束系統", exit_action)
+        )
 
-    # 進入圖示事件迴圈 (阻塞直到點選結束)
-    tray_icon.run()
+        tray_icon = pystray.Icon(
+            name="ClinicApp",
+            icon=icon_image,
+            title=f"星澤診所管理系統 (連線網址: http://{local_ip}:8000)",
+            menu=menu
+        )
+
+        log_debug("Running pystray tray icon loop...")
+        tray_icon.run()
+        log_debug("Pystray tray icon loop ended.")
+
+    except Exception as e:
+        log_debug(f"Main Exception: {traceback.format_exc()}")

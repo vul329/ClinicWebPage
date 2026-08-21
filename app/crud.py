@@ -308,3 +308,128 @@ def delete_preset(db: Session, preset_id: int) -> bool:
     db.delete(item)
     db.commit()
     return True
+
+
+# ==========================================
+# 衛教資料庫 CRUD (Education Articles)
+# ==========================================
+
+def get_education_articles(
+    db: Session,
+    search: Optional[str] = None,
+    tag: Optional[str] = None
+) -> List[models.EducationArticle]:
+    """取得衛教文章清單 (置頂優先、自訂順序升序、ID降序)"""
+    query = db.query(models.EducationArticle)
+
+    if search:
+        s = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                models.EducationArticle.title.ilike(s),
+                models.EducationArticle.content.ilike(s),
+                models.EducationArticle.tags.ilike(s)
+            )
+        )
+
+    if tag and tag.strip():
+        t = f"%{tag.strip()}%"
+        query = query.filter(models.EducationArticle.tags.ilike(t))
+
+    return query.order_by(
+        desc(models.EducationArticle.is_pinned),
+        asc(models.EducationArticle.sort_order),
+        desc(models.EducationArticle.id)
+    ).all()
+
+
+def get_education_article(db: Session, article_id: int) -> Optional[models.EducationArticle]:
+    return db.query(models.EducationArticle).filter_by(id=article_id).first()
+
+
+def create_education_article(
+    db: Session, data: schemas.EducationArticleCreate
+) -> models.EducationArticle:
+    # 取得目前最大的 sort_order
+    max_order = db.query(models.EducationArticle.sort_order).order_by(
+        desc(models.EducationArticle.sort_order)
+    ).first()
+    next_order = (max_order[0] + 1) if max_order and max_order[0] is not None else 1
+
+    obj = models.EducationArticle(
+        title=data.title.strip(),
+        content=data.content,
+        tags=data.tags.strip() if data.tags else "",
+        is_pinned=data.is_pinned or False,
+        sort_order=data.sort_order if data.sort_order != 0 else next_order
+    )
+    db.add(obj)
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+
+def update_education_article(
+    db: Session, article_id: int, data: schemas.EducationArticleUpdate
+) -> Optional[models.EducationArticle]:
+    obj = get_education_article(db, article_id)
+    if not obj:
+        return None
+
+    update_data = data.model_dump(exclude_unset=True)
+    for field, val in update_data.items():
+        if val is not None:
+            if isinstance(val, str) and field != "content":
+                setattr(obj, field, val.strip())
+            else:
+                setattr(obj, field, val)
+
+    obj.updated_at = datetime.now()
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+
+def delete_education_article(db: Session, article_id: int) -> bool:
+    obj = get_education_article(db, article_id)
+    if not obj:
+        return False
+    db.delete(obj)
+    db.commit()
+    return True
+
+
+def toggle_pin_article(db: Session, article_id: int) -> Optional[models.EducationArticle]:
+    """切換文章置頂狀態"""
+    obj = get_education_article(db, article_id)
+    if not obj:
+        return None
+    obj.is_pinned = not obj.is_pinned
+    obj.updated_at = datetime.now()
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+
+def reorder_articles(db: Session, ordered_ids: List[int]) -> bool:
+    """拖曳重新排序：依傳入的 ID 順序更新 sort_order"""
+    for index, art_id in enumerate(ordered_ids):
+        db.query(models.EducationArticle).filter_by(id=art_id).update({"sort_order": index + 1})
+    db.commit()
+    return True
+
+
+def get_all_education_tags(db: Session) -> List[str]:
+    """獲取目前所有文章中出現過的不重複 Hashtags"""
+    articles = db.query(models.EducationArticle.tags).filter(
+        models.EducationArticle.tags != ""
+    ).all()
+    tag_set = set()
+    for (tag_str,) in articles:
+        if tag_str:
+            for t in tag_str.split(","):
+                cleaned = t.strip().lstrip("#")
+                if cleaned:
+                    tag_set.add(cleaned)
+    return sorted(list(tag_set))
+

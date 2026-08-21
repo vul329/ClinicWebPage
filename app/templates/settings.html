@@ -27,7 +27,17 @@
       <span class="px-1.5 py-0.2 rounded text-[10px] bg-emerald-100 text-emerald-800 font-semibold">啟用中</span>
     </button>
 
-    <!-- Tab 2: 診所排班管理 -->
+    <!-- Tab 2: 衛教資料庫 (已啟用) -->
+    <button type="button" 
+            @click="activeTab = 'education'"
+            :class="activeTab === 'education' ? 'border-brand-600 text-brand-700 bg-white font-bold shadow-xs' : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100/70 font-medium'"
+            class="px-4 py-3 border-b-2 rounded-t-xl text-sm flex items-center gap-2 transition shrink-0">
+      <i data-lucide="book-open" class="w-4 h-4" :class="activeTab === 'education' ? 'text-brand-600' : 'text-slate-400'"></i>
+      <span>衛教資料庫</span>
+      <span class="px-1.5 py-0.2 rounded text-[10px] bg-emerald-100 text-emerald-800 font-semibold">啟用中</span>
+    </button>
+
+    <!-- Tab 3: 診所排班管理 (保留) -->
     <button type="button" 
             @click="activeTab = 'scheduling'"
             :class="activeTab === 'scheduling' ? 'border-brand-600 text-brand-700 bg-white font-bold shadow-xs' : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100/70 font-medium'"
@@ -37,24 +47,14 @@
       <span class="px-1.5 py-0.2 rounded text-[10px] bg-slate-200 text-slate-600 font-medium">即將推出</span>
     </button>
 
-    <!-- Tab 3: 衛教資料庫 -->
-    <button type="button" 
-            @click="activeTab = 'education'"
-            :class="activeTab === 'education' ? 'border-brand-600 text-brand-700 bg-white font-bold shadow-xs' : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100/70 font-medium'"
-            class="px-4 py-3 border-b-2 rounded-t-xl text-sm flex items-center gap-2 transition shrink-0">
-      <i data-lucide="book-open" class="w-4 h-4" :class="activeTab === 'education' ? 'text-brand-600' : 'text-slate-400'"></i>
-      <span>衛教資料庫</span>
-      <span class="px-1.5 py-0.2 rounded text-[10px] bg-slate-200 text-slate-600 font-medium">即將推出</span>
-    </button>
-
     <!-- Tab 4: 全域資料庫備份 -->
     <button type="button" 
             @click="activeTab = 'backup'"
             :class="activeTab === 'backup' ? 'border-brand-600 text-brand-700 bg-white font-bold shadow-xs' : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100/70 font-medium'"
             class="px-4 py-3 border-b-2 rounded-t-xl text-sm flex items-center gap-2 transition shrink-0">
       <i data-lucide="database" class="w-4 h-4" :class="activeTab === 'backup' ? 'text-brand-600' : 'text-slate-400'"></i>
-      <span>資料庫備份與還原</span>
-      <span class="px-1.5 py-0.2 rounded text-[10px] bg-teal-100 text-teal-800 font-semibold">全系統</span>
+      <span>全系統資料庫備份</span>
+      <span class="px-1.5 py-0.2 rounded text-[10px] bg-teal-100 text-teal-800 font-semibold">全域</span>
     </button>
 
   </div>
@@ -155,7 +155,139 @@
   </div>
 
   <!-- ======================================================== -->
-  <!-- 模組 2 專屬設定：診所排班管理 (保留擴充) -->
+  <!-- 模組 2 專屬設定：衛教資料庫 (獨立備份與匯入) -->
+  <!-- ======================================================== -->
+  <div x-show="activeTab === 'education'" x-cloak class="space-y-6">
+    
+    <div class="flex items-center space-x-2 text-xs font-semibold text-brand-800 bg-brand-50/70 px-3.5 py-2 rounded-lg border border-brand-100">
+      <i data-lucide="info" class="w-4 h-4 text-brand-600 shrink-0"></i>
+      <span>目前設定範圍：【衛教資料庫】獨立文章備份、匯入與圖片庫備份</span>
+    </div>
+
+    <!-- 2-1. 衛教文章獨立匯出與匯入 (JSON) -->
+    <div class="clinic-card p-6 space-y-4">
+      <div class="border-b border-slate-100 pb-3">
+        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="file-text" class="w-5 h-5 text-brand-600"></i>
+          <span>衛教文章獨立備份與匯入 (JSON 格式)</span>
+        </h2>
+        <p class="text-xs text-slate-400 mt-1">獨立匯出或匯入衛教文章庫，方便在不同電腦間轉移或分享衛教主題範本，不影響慢箋等其他資料。</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        
+        <!-- 匯出文章 JSON -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
+          <div>
+            <h3 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="download" class="w-4 h-4 text-brand-600"></i>
+              <span>匯出所有衛教文章</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">
+              將資料庫內的所有衛教文章（標題、排版內容、Hashtags、置頂設定）匯出為單一 JSON 檔案。
+            </p>
+          </div>
+          <a href="/api/education/backup/export-json" 
+             class="inline-flex items-center justify-center px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs rounded-lg shadow-sm transition">
+            <i data-lucide="download" class="w-4 h-4 mr-1.5"></i>
+            <span>下載衛教文章 JSON 檔</span>
+          </a>
+        </div>
+
+        <!-- 匯入文章 JSON -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
+          <div>
+            <h3 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="upload" class="w-4 h-4 text-teal-600"></i>
+              <span>匯入衛教文章 JSON</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">
+              選擇過往匯出的 JSON 檔進行匯入，可選擇「合併新增」或「清空覆寫」。
+            </p>
+          </div>
+          <form @submit.prevent="importEducationJson()" class="space-y-2">
+            <div class="flex items-center gap-2">
+              <select x-model="eduImportMode" class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+                <option value="merge">合併新增 (保留現有文章)</option>
+                <option value="overwrite">清空覆寫 (刪除現有文章)</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="file" 
+                     x-ref="eduJsonFileInput" 
+                     accept=".json" 
+                     required 
+                     class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700 hover:file:bg-slate-300">
+              <button type="submit" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-lg shadow-sm shrink-0 transition">
+                匯入
+              </button>
+            </div>
+          </form>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 2-2. 衛教圖片庫備份與還原 (ZIP) -->
+    <div class="clinic-card p-6 space-y-4">
+      <div class="border-b border-slate-100 pb-3">
+        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="image" class="w-5 h-5 text-brand-600"></i>
+          <span>衛教圖片庫備份與還原 (ZIP 壓縮檔)</span>
+        </h2>
+        <p class="text-xs text-slate-400 mt-1">衛教文章內貼上或上傳的高解析度圖檔存放於本機目錄，可在此一鍵打包下載或還原上傳。</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        
+        <!-- 下載圖片 ZIP -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
+          <div>
+            <h3 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="folder-archive" class="w-4 h-4 text-brand-600"></i>
+              <span>下載所有衛教圖片</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">
+              將上傳目錄內的所有衛教圖片打包壓縮為 <code class="font-mono text-brand-700 bg-brand-50 px-1 rounded">.zip</code> 下載。
+            </p>
+          </div>
+          <a href="/api/education/backup/download-images-zip" 
+             class="inline-flex items-center justify-center px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs rounded-lg shadow-sm transition">
+            <i data-lucide="download" class="w-4 h-4 mr-1.5"></i>
+            <span>下載圖片庫 ZIP 檔</span>
+          </a>
+        </div>
+
+        <!-- 還原圖片 ZIP -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
+          <div>
+            <h3 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="upload-cloud" class="w-4 h-4 text-amber-600"></i>
+              <span>還原衛教圖片庫</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">
+              選擇過往備份的圖片 <code class="font-mono text-slate-700 bg-slate-200 px-1 rounded">.zip</code> 壓縮檔解壓縮還原至圖庫目錄。
+            </p>
+          </div>
+          <form @submit.prevent="restoreEducationImages()" class="flex items-center gap-2">
+            <input type="file" 
+                   x-ref="eduZipFileInput" 
+                   accept=".zip" 
+                   required 
+                   class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700 hover:file:bg-slate-300">
+            <button type="submit" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-lg shadow-sm shrink-0 transition">
+              還原圖片
+            </button>
+          </form>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- 模組 3 專屬設定：診所排班管理 (保留擴充) -->
   <!-- ======================================================== -->
   <div x-show="activeTab === 'scheduling'" x-cloak class="space-y-6">
     
@@ -176,74 +308,113 @@
   </div>
 
   <!-- ======================================================== -->
-  <!-- 模組 3 專屬設定：衛教資料庫 (保留擴充) -->
-  <!-- ======================================================== -->
-  <div x-show="activeTab === 'education'" x-cloak class="space-y-6">
-    
-    <div class="flex items-center space-x-2 text-xs font-semibold text-slate-600 bg-slate-100 px-3.5 py-2 rounded-lg border border-slate-200">
-      <i data-lucide="info" class="w-4 h-4 text-slate-500 shrink-0"></i>
-      <span>目前設定範圍：【衛教資料庫】專用設定項 (模組開發完成後開放自訂)</span>
-    </div>
-
-    <div class="clinic-card p-8 text-center space-y-3 bg-slate-50/50">
-      <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-        <i data-lucide="book-open" class="w-6 h-6"></i>
-      </div>
-      <h3 class="text-base font-bold text-slate-700">衛教資料庫設定區塊</h3>
-      <p class="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
-        未來將於此處設定：衛教文章分類（高血壓、糖尿病、用藥安全）、快速列印範本、病患衛教手冊自訂標籤等。
-      </p>
-    </div>
-  </div>
-
-  <!-- ======================================================== -->
-  <!-- 全域核心設定：資料庫備份與還原 (clinic.db) -->
+  <!-- 全域核心設定：全系統資料庫備份與還原 (clinic.db + ZIP) -->
   <!-- ======================================================== -->
   <div x-show="activeTab === 'backup'" x-cloak class="space-y-6">
     
     <div class="flex items-center space-x-2 text-xs font-semibold text-teal-800 bg-teal-50 px-3.5 py-2 rounded-lg border border-teal-200">
       <i data-lucide="database" class="w-4 h-4 text-teal-600 shrink-0"></i>
-      <span>目前設定範圍：【全系統資料庫】備份與還原 (包含全診所所有模組之資料)</span>
+      <span>目前設定範圍：【全系統完整備份】（包含慢箋名冊、歷史紀錄、衛教文章與所有圖片）</span>
     </div>
 
-    <div class="clinic-card p-6 space-y-5 border-2 border-brand-500/20">
+    <!-- 4-1. 全系統一鍵完整備份包 (.zip 包含資料庫與全部圖片) -->
+    <div class="clinic-card p-6 space-y-5 border-2 border-brand-500/30">
       <div class="border-b border-slate-100 pb-3">
-        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-          <i data-lucide="hard-drive" class="w-5 h-5 text-brand-600"></i>
-          <span>資料庫備份與還原 (clinic.db)</span>
-        </h2>
-        <p class="text-xs text-slate-400 mt-1">本系統使用單檔 SQLite 資料庫，包含慢箋、歷史紀錄與所有自訂設定，可隨時下載備份至隨身碟或外接硬碟。</p>
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="package" class="w-5 h-5 text-brand-600"></i>
+            <span>全系統完整打包備份 (.zip)</span>
+          </h2>
+          <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-brand-100 text-brand-800">⭐ 最推薦備份方式</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">一鍵將 SQLite 資料庫 (<code class="font-mono text-slate-700">clinic.db</code>) 與所有衛教文章上傳的圖片打包壓縮為單一 ZIP 檔，換電腦或隨身碟封存最方便。</p>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         
-        <!-- 下載備份 -->
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
+        <!-- 下載全系統 ZIP -->
+        <div class="p-4 rounded-xl bg-brand-50/50 border border-brand-200 flex flex-col justify-between space-y-3">
           <div>
-            <h3 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
-              <i data-lucide="download" class="w-4 h-4 text-brand-600"></i>
-              <span>下載資料庫備份檔</span>
+            <h3 class="font-bold text-sm text-brand-900 flex items-center gap-1.5">
+              <i data-lucide="download-cloud" class="w-4 h-4 text-brand-600"></i>
+              <span>下載全系統完整備份包</span>
             </h3>
             <p class="text-xs text-slate-500 mt-1">
-              將當前系統所有資料完整打包下載為 <code class="font-mono text-brand-700 bg-brand-50 px-1 rounded">clinic.db</code>。
+              包含全診所所有慢箋、歷史紀錄、衛教資料庫文章與所有圖片檔案。
             </p>
           </div>
-          <a href="/api/backup/download" 
-             class="inline-flex items-center justify-center px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs rounded-lg shadow-sm transition">
-            <i data-lucide="download-cloud" class="w-4 h-4 mr-1.5"></i>
-            <span>一鍵下載 clinic.db 備份</span>
+          <a href="/api/backup/download-full-zip" 
+             class="inline-flex items-center justify-center px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs rounded-xl shadow-sm transition">
+            <i data-lucide="download" class="w-4 h-4 mr-1.5"></i>
+            <span>下載完整備份包 (.zip)</span>
           </a>
         </div>
 
-        <!-- 還原備份 -->
+        <!-- 還原全系統 ZIP -->
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
           <div>
             <h3 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
               <i data-lucide="upload" class="w-4 h-4 text-amber-600"></i>
-              <span>從 .db 備份還原</span>
+              <span>從完整備份包還原</span>
             </h3>
             <p class="text-xs text-slate-500 mt-1">
-              選擇過往備份的 <code class="font-mono text-slate-700 bg-slate-200 px-1 rounded">.db</code> 檔進行全系統資料覆寫還原。
+              上傳過往備份的 <code class="font-mono text-slate-700 bg-slate-200 px-1 rounded">.zip</code> 檔，自動還原資料庫與衛教圖片。
+            </p>
+          </div>
+          <form @submit.prevent="restoreFullZip()" class="flex items-center gap-2">
+            <input type="file" 
+                   x-ref="fullZipFileInput" 
+                   accept=".zip" 
+                   required 
+                   class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700 hover:file:bg-slate-300">
+            <button type="submit" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-lg shadow-sm shrink-0 transition">
+              完整還原
+            </button>
+          </form>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 4-2. 單檔 SQLite 資料庫備份 (clinic.db) -->
+    <div class="clinic-card p-6 space-y-4">
+      <div class="border-b border-slate-100 pb-3">
+        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="database" class="w-5 h-5 text-slate-700"></i>
+          <span>單檔資料庫快速備份 (clinic.db)</span>
+        </h2>
+        <p class="text-xs text-slate-400 mt-1">僅備份或還原純文字資料庫檔案（包含慢箋資料、衛教文章文字，不含獨立圖片檔案）。</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        
+        <!-- 下載 db -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
+          <div>
+            <h3 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="download" class="w-4 h-4 text-slate-600"></i>
+              <span>下載單檔 clinic.db</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">
+              直接下載當前資料庫單檔 <code class="font-mono text-brand-700 bg-brand-50 px-1 rounded">clinic.db</code>。
+            </p>
+          </div>
+          <a href="/api/backup/download" 
+             class="inline-flex items-center justify-center px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs rounded-lg shadow-sm transition">
+            <i data-lucide="download" class="w-4 h-4 mr-1.5"></i>
+            <span>一鍵下載 clinic.db</span>
+          </a>
+        </div>
+
+        <!-- 還原 db -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
+          <div>
+            <h3 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="upload" class="w-4 h-4 text-slate-600"></i>
+              <span>從 .db 檔快速還原</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">
+              選擇過往備份的 <code class="font-mono text-slate-700 bg-slate-200 px-1 rounded">.db</code> 檔覆寫還原資料庫。
             </p>
           </div>
           <form @submit.prevent="restoreDatabase()" class="flex items-center gap-2">
@@ -252,8 +423,8 @@
                    accept=".db" 
                    required 
                    class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700 hover:file:bg-slate-300">
-            <button type="submit" class="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-lg shadow-sm shrink-0 transition">
-              還原
+            <button type="submit" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white font-semibold text-xs rounded-lg shadow-sm shrink-0 transition">
+              還原 .db
             </button>
           </form>
         </div>
@@ -270,9 +441,10 @@
 <script>
   function settingsApp() {
     return {
-      activeTab: 'prescriptions', // 'prescriptions' | 'scheduling' | 'education' | 'backup'
+      activeTab: 'prescriptions', // 'prescriptions' | 'education' | 'scheduling' | 'backup'
       newDrugName: '',
       newStatusName: '',
+      eduImportMode: 'merge',
 
       init() {
         this.$nextTick(() => {
@@ -327,10 +499,11 @@
         }
       },
 
+      // 還原單檔 clinic.db
       async restoreDatabase() {
         const file = this.$refs.backupFileInput.files[0];
         if (!file) return;
-        if (!confirm(`⚠️ 警告：還原資料庫將會完全覆寫現有的所有資料！\n確定要使用「${file.name}」進行還原嗎？`)) return;
+        if (!confirm(`⚠️ 警告：還原資料庫將會覆寫現有的資料！\n確定要使用「${file.name}」進行還原嗎？`)) return;
 
         const formData = new FormData();
         formData.append('file', file);
@@ -342,7 +515,88 @@
           });
           const data = await res.json();
           if (res.ok) {
-            alert('資料庫還原成功！將自動重新整理。');
+            alert('資料庫還原成功！網頁將自動重新整理。');
+            window.location.reload();
+          } else {
+            alert(data.detail || '還原失敗');
+          }
+        } catch (e) {
+          alert('還原發生錯誤');
+        }
+      },
+
+      // 還原全系統完整打包 ZIP (包含資料庫與圖片)
+      async restoreFullZip() {
+        const file = this.$refs.fullZipFileInput.files[0];
+        if (!file) return;
+        if (!confirm(`⚠️ 警告：還原全系統完整備份將會覆寫資料庫與圖片庫！\n確定要使用「${file.name}」進行還原嗎？`)) return;
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+          const res = await fetch('/api/backup/restore-full-zip', {
+            method: 'POST',
+            body: formData
+          });
+          const data = await res.json();
+          if (res.ok) {
+            alert('全系統完整備份包已成功還原！網頁將自動重新整理。');
+            window.location.reload();
+          } else {
+            alert(data.detail || '還原失敗');
+          }
+        } catch (e) {
+          alert('還原發生錯誤');
+        }
+      },
+
+      // 匯入衛教文章 JSON
+      async importEducationJson() {
+        const file = this.$refs.eduJsonFileInput.files[0];
+        if (!file) return;
+        
+        const modeText = this.eduImportMode === 'overwrite' ? '【清空覆寫現有文章】' : '【合併新增至現有文章】';
+        if (!confirm(`確定要以 ${modeText} 模式匯入「${file.name}」嗎？`)) return;
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('mode', this.eduImportMode);
+
+        try {
+          const res = await fetch('/api/education/backup/import-json', {
+            method: 'POST',
+            body: formData
+          });
+          const data = await res.json();
+          if (res.ok) {
+            alert(data.message || '衛教文章匯入成功！');
+            window.location.reload();
+          } else {
+            alert(data.detail || '匯入失敗');
+          }
+        } catch (e) {
+          alert('匯入發生錯誤');
+        }
+      },
+
+      // 還原衛教圖片庫 ZIP
+      async restoreEducationImages() {
+        const file = this.$refs.eduZipFileInput.files[0];
+        if (!file) return;
+        if (!confirm(`確定要還原圖片庫「${file.name}」嗎？`)) return;
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+          const res = await fetch('/api/education/backup/restore-images-zip', {
+            method: 'POST',
+            body: formData
+          });
+          const data = await res.json();
+          if (res.ok) {
+            alert('衛教圖片庫已成功還原！');
             window.location.reload();
           } else {
             alert(data.detail || '還原失敗');
@@ -351,6 +605,7 @@
           alert('還原發生錯誤');
         }
       }
+
     };
   }
 </script>

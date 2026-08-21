@@ -1,0 +1,698 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- 載入 Quill.js 富文本編輯器與 SortableJS 拖曳排序庫 -->
+<link href="https://cdn.jsdelivr.net/npm/quill@2.0.0/dist/quill.snow.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.0/dist/quill.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+
+<div x-data="educationApp()" x-init="init()" class="space-y-6">
+
+  <!-- 頂部標題與操作區 -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+        <span class="p-2 bg-brand-100 text-brand-700 rounded-xl">
+          <i data-lucide="book-open" class="w-6 h-6"></i>
+        </span>
+        <span>衛教資料庫</span>
+      </h1>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button @click="openAddModal()" 
+              type="button" 
+              class="inline-flex items-center px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
+        <i data-lucide="plus" class="w-4 h-4 mr-1.5"></i>
+        <span>新增衛教文章</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 工具列：即時搜尋與 Hashtag 標籤雲篩選 -->
+  <div class="clinic-card p-5 space-y-4">
+    <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      
+      <!-- 即時搜尋輸入框 -->
+      <div class="relative flex-1">
+        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+          <i data-lucide="search" class="w-4 h-4"></i>
+        </div>
+        <input type="text" 
+               x-model="searchQuery" 
+               placeholder="快速搜尋衛教標題、Hashtag 標籤或文章關鍵字..." 
+               class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:bg-white focus:outline-hidden transition">
+        <button x-show="searchQuery" @click="searchQuery = ''" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- 拖曳排序提示 -->
+      <div class="hidden lg:flex items-center text-xs text-slate-400 gap-1 bg-slate-100/70 px-3 py-2 rounded-lg shrink-0">
+        <i data-lucide="move" class="w-3.5 h-3.5 text-slate-500"></i>
+        <span>提示：可用滑鼠按住左側圖示拖曳調整文章順序</span>
+      </div>
+
+    </div>
+
+    <!-- Hashtag 標籤雲篩選列 -->
+    <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+      <span class="text-xs font-semibold text-slate-500 mr-1 flex items-center gap-1">
+        <i data-lucide="tag" class="w-3.5 h-3.5 text-brand-600"></i>
+        <span>主題分類：</span>
+      </span>
+
+      <!-- 全部 -->
+      <button @click="selectedTag = ''" 
+              :class="selectedTag === '' ? 'bg-brand-600 text-white font-bold' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+              class="px-3 py-1 rounded-lg text-xs transition">
+        全部文章 (<span x-text="articles.length"></span>)
+      </button>
+
+      <!-- 動態 Hashtags -->
+      <template x-for="t in availableTags" :key="t">
+        <button @click="selectedTag = (selectedTag === t ? '' : t)" 
+                :class="selectedTag === t ? 'bg-teal-700 text-white font-bold' : 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100'"
+                class="px-3 py-1 rounded-lg text-xs transition flex items-center gap-1">
+          <span>#</span>
+          <span x-text="t"></span>
+        </button>
+      </template>
+
+      <span x-show="availableTags.length === 0" class="text-xs text-slate-400">目前尚無標籤，新增文章時填入 Hashtag 即可自動分類</span>
+    </div>
+  </div>
+
+  <!-- 文章列表區塊 (支援 SortableJS 滑鼠拖曳排序) -->
+  <div id="articles-sortable-list" class="space-y-3">
+    <template x-for="(article, index) in filteredArticles" :key="article.id">
+      <div :data-id="article.id" 
+           class="article-card clinic-card p-5 hover:border-brand-300 transition shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 group"
+           :class="article.is_pinned ? 'border-l-4 border-l-amber-500 bg-amber-50/20' : ''">
+        
+        <!-- 左側：拖曳把手與標題內容 -->
+        <div class="flex items-start gap-3 flex-1">
+          
+          <!-- 拖曳把手 (滑鼠懸停變抓取游標) -->
+          <div class="drag-handle p-2 text-slate-300 hover:text-slate-600 cursor-grab active:cursor-grabbing rounded-lg hover:bg-slate-100 transition shrink-0 mt-0.5" title="按住拖曳調整順序">
+            <i data-lucide="grip-vertical" class="w-5 h-5"></i>
+          </div>
+
+          <div class="space-y-1.5 flex-1 min-w-0">
+            <!-- 標題與置頂標籤 -->
+            <div class="flex items-center flex-wrap gap-2">
+              <template x-if="article.is_pinned">
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                  <i data-lucide="pin" class="w-3 h-3 mr-1"></i>
+                  置頂
+                </span>
+              </template>
+              
+              <h2 @click="viewArticle(article)" 
+                  class="text-base font-bold text-slate-900 hover:text-brand-700 cursor-pointer transition truncate max-w-xl"
+                  x-text="article.title"></h2>
+            </div>
+
+            <!-- Hashtag 標籤群 -->
+            <div class="flex items-center flex-wrap gap-1.5 pt-0.5">
+              <template x-for="tag in parseTags(article.tags)" :key="tag">
+                <span @click.stop="selectedTag = tag" 
+                      class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-teal-50 text-teal-700 border border-teal-200 cursor-pointer hover:bg-teal-100 transition">
+                  #<span x-text="tag"></span>
+                </span>
+              </template>
+              <span class="text-[11px] text-slate-400 ml-1" x-text="'更新於 ' + formatDate(article.updated_at)"></span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 右側：操作按鈕群 -->
+        <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+          
+          <!-- 👁️ 查看 / 向病患展示 -->
+          <button @click="viewArticle(article)" 
+                  type="button" 
+                  class="px-3 py-1.5 text-xs font-semibold rounded-lg text-white bg-brand-600 hover:bg-brand-700 transition shadow-2xs inline-flex items-center gap-1">
+            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+            <span>查看文章</span>
+          </button>
+
+          <!-- 📌 置頂開關 -->
+          <button @click="togglePin(article.id)" 
+                  type="button" 
+                  :class="article.is_pinned ? 'text-amber-600 bg-amber-50 hover:bg-amber-100' : 'text-slate-400 bg-slate-100 hover:text-slate-700'"
+                  class="p-2 rounded-lg transition"
+                  :title="article.is_pinned ? '取消置頂' : '設為置頂'">
+            <i data-lucide="pin" class="w-4 h-4"></i>
+          </button>
+
+          <!-- ✏️ 編輯 -->
+          <button @click="openEditModal(article)" 
+                  type="button" 
+                  class="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition"
+                  title="編輯文章內容">
+            <i data-lucide="edit-3" class="w-4 h-4"></i>
+          </button>
+
+          <!-- 🗑️ 刪除 -->
+          <button @click="deleteArticle(article.id, article.title)" 
+                  type="button" 
+                  class="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
+                  title="刪除此文章">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+
+        </div>
+
+      </div>
+    </template>
+
+    <!-- 空資料提示 -->
+    <div x-show="filteredArticles.length === 0" class="clinic-card p-12 text-center text-slate-400">
+      <i data-lucide="inbox" class="w-12 h-12 mx-auto text-slate-300 mb-2"></i>
+      <p class="text-base font-semibold text-slate-600">目前尚無衛教文章</p>
+      <p class="text-xs text-slate-400 mt-1">點擊右上角的「新增衛教文章」建立第一篇主題吧！</p>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL 1: 👁️ 文章閱讀與向病患展示視窗 (使用 x-teleport 全螢幕覆蓋) -->
+  <!-- ======================================================== -->
+  <template x-teleport="body">
+    <div x-show="isViewModalOpen" 
+         x-cloak
+         style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 99999; margin: 0; padding: 1rem; background-color: rgba(15, 23, 42, 0.65);"
+         class="flex items-center justify-center backdrop-blur-xs select-none"
+         @keydown.escape.window="isViewModalOpen = false">
+      <div class="bg-white rounded-2xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col" @click.stop>
+        
+        <!-- 標題列 -->
+        <div class="flex items-start justify-between pb-4 border-b border-slate-200 shrink-0">
+          <div class="space-y-2 pr-4">
+            <div class="flex items-center flex-wrap gap-1.5">
+              <template x-for="tag in parseTags(currentArticle.tags)" :key="tag">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+                  #<span x-text="tag"></span>
+                </span>
+              </template>
+            </div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight" x-text="currentArticle.title"></h2>
+          </div>
+          
+          <button type="button" @click="isViewModalOpen = false" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition shrink-0">
+            <i data-lucide="x" class="w-6 h-6"></i>
+          </button>
+        </div>
+
+        <!-- 富文本內容區 (點擊內文圖片觸發放大) -->
+        <div class="my-6 overflow-y-auto flex-1 text-slate-700 leading-relaxed space-y-4 prose max-w-none article-rendered-content select-text"
+             x-html="currentArticle.content"
+             @click="handleContentImageClick($event)">
+        </div>
+
+        <!-- 頁尾控制列 -->
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-between shrink-0">
+          <span class="text-xs text-slate-400">💡 提示：點擊文章內的任一張圖片可全螢幕放大檢視</span>
+          <button type="button" @click="isViewModalOpen = false" class="px-5 py-2 text-sm font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-xl shadow-sm transition">
+            關閉文章
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </template>
+
+  <!-- ======================================================== -->
+  <!-- MODAL 2: ✏️ 新增 / 編輯衛教文章 (使用 x-teleport 全螢幕覆蓋) -->
+  <!-- ======================================================== -->
+  <template x-teleport="body">
+    <div x-show="isFormModalOpen" 
+         x-cloak
+         style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 99999; margin: 0; padding: 1rem; background-color: rgba(15, 23, 42, 0.65);"
+         class="flex items-center justify-center backdrop-blur-xs">
+      <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-100 max-h-[92vh] flex flex-col overflow-hidden" @click.stop>
+        
+        <!-- 固定頂部 Header -->
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0 bg-white">
+          <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="p-1.5 bg-brand-100 text-brand-700 rounded-lg">
+              <i data-lucide="edit-3" class="w-5 h-5"></i>
+            </span>
+            <span x-text="formMode === 'add' ? '新增衛教文章' : '編輯衛教文章'"></span>
+          </h3>
+          <button type="button" @click="closeFormModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- 可滾動表單主體 -->
+        <form id="education-form" @submit.prevent="submitForm()" class="px-6 py-4 space-y-4 flex-1 overflow-y-auto">
+          
+          <!-- 文章標題 -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">衛教主題標題 <span class="text-rose-500">*</span></label>
+            <input type="text" 
+                   x-model="formData.title" 
+                   required 
+                   placeholder="例：高血壓日常飲食須知、糖尿病足部照護指南..." 
+                   class="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-hidden">
+          </div>
+
+          <!-- 分類 Hashtags -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Hashtag 標籤分類 (用逗號隔開)</label>
+            <input type="text" 
+                   x-model="formData.tags" 
+                   placeholder="例：高血壓, 飲食衛教, 用藥須知" 
+                   class="w-full px-4 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-hidden">
+            
+            <!-- 快捷標籤提示 -->
+            <div class="mt-1.5 flex flex-wrap gap-1 items-center" x-show="availableTags.length > 0">
+              <span class="text-[11px] text-slate-400 mr-1">現有標籤:</span>
+              <template x-for="t in availableTags" :key="t">
+                <button type="button" 
+                        @click="appendTag(t)" 
+                        class="px-2 py-0.5 rounded text-[11px] bg-slate-100 text-slate-600 hover:bg-teal-50 hover:text-teal-700 transition">
+                  +<span x-text="t"></span>
+                </button>
+              </template>
+            </div>
+          </div>
+
+          <!-- Quill 富文本編輯器容器 -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">文章詳細內容 (可調大小、顏色、直接貼上圖片) <span class="text-rose-500">*</span></label>
+            <div id="quill-editor" class="bg-white text-base"></div>
+          </div>
+
+        </form>
+
+        <!-- 固定底部 Footer 控制列 (永遠保持可見，不隨內文滾動) -->
+        <div class="flex items-center justify-between px-6 py-3.5 bg-slate-50 border-t border-slate-200 shrink-0">
+          <!-- 置頂選項 -->
+          <div class="flex items-center gap-2">
+            <input type="checkbox" id="is_pinned_cb" x-model="formData.is_pinned" class="w-4 h-4 text-brand-600 rounded border-slate-300 focus:ring-brand-500">
+            <label for="is_pinned_cb" class="text-xs font-semibold text-slate-700 cursor-pointer select-none">將此文章置頂於最上方</label>
+          </div>
+
+          <!-- 操作按鈕 -->
+          <div class="flex items-center space-x-2">
+            <button type="button" @click="closeFormModal()" class="px-5 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-200 rounded-xl transition">
+              取消
+            </button>
+            <button type="button" @click="submitForm()" class="px-6 py-2.5 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition">
+              儲存衛教文章
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </template>
+
+  <!-- ======================================================== -->
+  <!-- MODAL 3: 🔍 圖片放大燈箱 (使用 x-teleport 脫離容器，全螢幕無縫全黑覆蓋) -->
+  <!-- ======================================================== -->
+  <template x-teleport="body">
+    <div x-show="isLightboxOpen" 
+         x-cloak
+         style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 9999999; margin: 0; padding: 0; background-color: rgba(0, 0, 0, 0.95);"
+         class="flex items-center justify-center backdrop-blur-md select-none cursor-zoom-out transition-all duration-200"
+         @click="isLightboxOpen = false"
+         @keydown.escape.window="isLightboxOpen = false">
+      
+      <!-- 頂部提示與關閉按鈕 -->
+      <div class="fixed top-5 right-6 z-10 flex items-center gap-3 text-white/90">
+        <span class="text-xs bg-white/20 px-3 py-1.5 rounded-full font-medium shadow-sm">點擊任意處或按 ESC 關閉大圖</span>
+        <button type="button" @click="isLightboxOpen = false" class="p-2 rounded-full bg-white/10 hover:bg-white/30 text-white transition shadow-sm">
+          <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+      </div>
+
+      <!-- 放大圖片本體 (點擊直接關閉) -->
+      <div class="max-w-6xl max-h-[92vh] flex items-center justify-center p-4">
+        <img :src="lightboxImageSrc" 
+             alt="衛教大圖" 
+             class="max-w-full max-h-[88vh] rounded-2xl shadow-2xl object-contain border border-white/20 hover:opacity-95 transition">
+      </div>
+    </div>
+  </template>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function educationApp() {
+    return {
+      articles: [],
+      availableTags: [],
+      searchQuery: '',
+      selectedTag: '',
+
+      // 檢視 Modal
+      isViewModalOpen: false,
+      currentArticle: { title: '', content: '', tags: '', updated_at: '' },
+
+      // 編輯/新增 Modal
+      isFormModalOpen: false,
+      formMode: 'add', // 'add' | 'edit'
+      formData: { id: null, title: '', content: '', tags: '', is_pinned: false },
+      quillInstance: null,
+
+      // 圖片燈箱
+      isLightboxOpen: false,
+      lightboxImageSrc: '',
+
+      async init() {
+        await this.loadArticles();
+        await this.loadTags();
+        this.initSortable();
+        this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+      },
+
+      async loadArticles() {
+        try {
+          const res = await fetch('/api/education/articles');
+          if (res.ok) {
+            this.articles = await res.json();
+            this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      },
+
+      async loadTags() {
+        try {
+          const res = await fetch('/api/education/tags');
+          if (res.ok) {
+            this.availableTags = await res.json();
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      },
+
+      get filteredArticles() {
+        let result = this.articles;
+
+        // Hashtag 篩選
+        if (this.selectedTag) {
+          result = result.filter(a => {
+            const tagList = this.parseTags(a.tags);
+            return tagList.includes(this.selectedTag);
+          });
+        }
+
+        // 搜尋篩選
+        if (this.searchQuery.trim()) {
+          const q = this.searchQuery.toLowerCase().trim();
+          result = result.filter(a => 
+            (a.title && a.title.toLowerCase().includes(q)) ||
+            (a.tags && a.tags.toLowerCase().includes(q)) ||
+            (a.content && a.content.toLowerCase().includes(q))
+          );
+        }
+
+        return result;
+      },
+
+      parseTags(tagsStr) {
+        if (!tagsStr) return [];
+        return tagsStr.split(',').map(t => t.trim().replace(/^#/, '')).filter(Boolean);
+      },
+
+      formatDate(dateStr) {
+        if (!dateStr) return '';
+        return dateStr.split('T')[0];
+      },
+
+      // 初始化滑鼠拖曳排序 (SortableJS)
+      initSortable() {
+        const el = document.getElementById('articles-sortable-list');
+        if (!el) return;
+
+        Sortable.create(el, {
+          handle: '.drag-handle',
+          animation: 180,
+          ghostClass: 'opacity-40',
+          onEnd: async (evt) => {
+            const cardElements = Array.from(el.querySelectorAll('.article-card'));
+            const orderedIds = cardElements.map(item => parseInt(item.getAttribute('data-id'))).filter(Boolean);
+            
+            try {
+              const res = await fetch('/api/education/articles/reorder', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ordered_ids: orderedIds })
+              });
+              if (res.ok) {
+                this.$dispatch('toast', { message: '排序已自動更新！', type: 'success' });
+                await this.loadArticles();
+              }
+            } catch (e) {
+              this.$dispatch('toast', { message: '排序更新失敗', type: 'error' });
+            }
+          }
+        });
+      },
+
+      // 初始化 Quill 富文本編輯器
+      initQuill() {
+        if (this.quillInstance) return;
+
+        const toolbarOptions = [
+          [{ 'size': ['small', false, 'large', 'huge'] }],
+          ['bold', 'italic', 'underline', 'strike'],
+          [{ 'color': [] }, { 'background': [] }],
+          [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+          [{ 'align': [] }],
+          ['image', 'clean']
+        ];
+
+        this.quillInstance = new Quill('#quill-editor', {
+          theme: 'snow',
+          placeholder: '請在此編輯衛教內容，可直接按 Ctrl+V 貼上截圖...',
+          modules: {
+            toolbar: toolbarOptions
+          }
+        });
+
+        // 監聽圖片插入，改為自動上傳圖片至伺服器
+        const toolbar = this.quillInstance.getModule('toolbar');
+        toolbar.addHandler('image', () => {
+          const input = document.createElement('input');
+          input.setAttribute('type', 'file');
+          input.setAttribute('accept', 'image/*');
+          input.click();
+
+          input.onchange = async () => {
+            const file = input.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+              const res = await fetch('/api/education/upload-image', {
+                method: 'POST',
+                body: formData
+              });
+              const data = await res.json();
+              if (res.ok && data.url) {
+                const range = this.quillInstance.getSelection(true);
+                this.quillInstance.insertEmbed(range.index, 'image', data.url);
+              }
+            } catch (e) {
+              alert('圖片上傳失敗');
+            }
+          };
+        });
+      },
+
+      // 檢視文章
+      viewArticle(article) {
+        this.currentArticle = article;
+        this.isViewModalOpen = true;
+        this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+      },
+
+      // 點擊文章內圖片放大燈箱
+      handleContentImageClick(e) {
+        if (e.target && e.target.tagName === 'IMG') {
+          this.lightboxImageSrc = e.target.src;
+          this.isLightboxOpen = true;
+          this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+        }
+      },
+
+      // 開啟新增文章彈窗
+      openAddModal() {
+        this.formMode = 'add';
+        this.formData = { id: null, title: '', content: '', tags: '', is_pinned: false };
+        this.isFormModalOpen = true;
+        this.$nextTick(() => {
+          this.initQuill();
+          if (this.quillInstance) this.quillInstance.root.innerHTML = '';
+          if (window.lucide) lucide.createIcons();
+        });
+      },
+
+      // 開啟編輯文章彈窗
+      openEditModal(article) {
+        this.formMode = 'edit';
+        this.formData = {
+          id: article.id,
+          title: article.title,
+          content: article.content,
+          tags: article.tags,
+          is_pinned: article.is_pinned
+        };
+        this.isFormModalOpen = true;
+        this.$nextTick(() => {
+          this.initQuill();
+          if (this.quillInstance) this.quillInstance.root.innerHTML = article.content || '';
+          if (window.lucide) lucide.createIcons();
+        });
+      },
+
+      closeFormModal() {
+        this.isFormModalOpen = false;
+      },
+
+      appendTag(tag) {
+        if (!this.formData.tags) {
+          this.formData.tags = tag;
+        } else {
+          const list = this.parseTags(this.formData.tags);
+          if (!list.includes(tag)) {
+            this.formData.tags += ', ' + tag;
+          }
+        }
+      },
+
+      // 儲存文章
+      async submitForm() {
+        const htmlContent = this.quillInstance ? this.quillInstance.root.innerHTML : '';
+        if (!htmlContent || htmlContent === '<p><br></p>') {
+          alert('請填寫衛教文章內容！');
+          return;
+        }
+
+        const payload = {
+          title: this.formData.title.trim(),
+          content: htmlContent,
+          tags: this.formData.tags,
+          is_pinned: this.formData.is_pinned
+        };
+
+        try {
+          let url = '/api/education/articles';
+          let method = 'POST';
+          if (this.formMode === 'edit') {
+            url = `/api/education/articles/${this.formData.id}`;
+            method = 'PUT';
+          }
+
+          const res = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (res.ok) {
+            this.isFormModalOpen = false;
+            this.$dispatch('toast', { message: this.formMode === 'add' ? '新增衛教文章成功！' : '修改衛教文章成功！', type: 'success' });
+            await this.loadArticles();
+            await this.loadTags();
+          }
+        } catch (e) {
+          this.$dispatch('toast', { message: '儲存失敗', type: 'error' });
+        }
+      },
+
+      // 置頂開關
+      async togglePin(articleId) {
+        try {
+          const res = await fetch(`/api/education/articles/${articleId}/toggle-pin`, { method: 'POST' });
+          if (res.ok) {
+            this.$dispatch('toast', { message: '置頂狀態已更新', type: 'success' });
+            await this.loadArticles();
+          }
+        } catch (e) {
+          this.$dispatch('toast', { message: '更新失敗', type: 'error' });
+        }
+      },
+
+      // 刪除文章
+      async deleteArticle(articleId, title) {
+        if (!confirm(`確定要刪除「${title}」這篇衛教文章嗎？`)) return;
+        try {
+          const res = await fetch(`/api/education/articles/${articleId}`, { method: 'DELETE' });
+          if (res.ok) {
+            this.$dispatch('toast', { message: '已刪除衛教文章', type: 'success' });
+            await this.loadArticles();
+            await this.loadTags();
+          }
+        } catch (e) {
+          this.$dispatch('toast', { message: '刪除失敗', type: 'error' });
+        }
+      }
+
+    };
+  }
+</script>
+
+<style>
+/* 衛教內文排版樣式 */
+.article-rendered-content img {
+  max-width: 100%;
+  border-radius: 0.75rem;
+  margin: 1rem auto;
+  cursor: zoom-in;
+  transition: transform 0.15s ease;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08);
+}
+.article-rendered-content img:hover {
+  transform: scale(1.01);
+}
+.article-rendered-content p {
+  margin-bottom: 0.75rem;
+  font-size: 1.05rem;
+  line-height: 1.8;
+}
+.article-rendered-content h1, .article-rendered-content h2, .article-rendered-content h3 {
+  font-weight: 700;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  color: #0f172a;
+}
+.article-rendered-content ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-bottom: 0.75rem;
+}
+/* Quill 編輯器高度調整與內部滾動 */
+.ql-toolbar.ql-snow {
+  border-top-left-radius: 0.75rem;
+  border-top-right-radius: 0.75rem;
+  border-color: #cbd5e1;
+  background-color: #f8fafc;
+}
+.ql-container.ql-snow {
+  min-height: 200px;
+  max-height: 350px;
+  overflow-y: auto;
+  border-bottom-left-radius: 0.75rem;
+  border-bottom-right-radius: 0.75rem;
+  border-color: #cbd5e1;
+}
+.ql-editor {
+  min-height: 200px;
+  font-size: 15px;
+  line-height: 1.7;
+}
+</style>
+{% endblock %}
