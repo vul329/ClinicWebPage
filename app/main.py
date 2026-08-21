@@ -49,6 +49,17 @@ def on_startup():
         db.close()
 
 
+# 取得本機區網 IP
+def get_local_ip() -> str:
+    try:
+        import socket
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except Exception:
+        return "127.0.0.1"
+
+
 # ==========================================
 # 頁面路由 (HTML Pages)
 # ==========================================
@@ -59,6 +70,7 @@ def index_page(request: Request, db: Session = Depends(get_db)):
     stats = crud.get_dashboard_stats(db)
     drug_presets = crud.get_presets(db, "drug")
     status_presets = crud.get_presets(db, "status")
+    local_ip = get_local_ip()
     return templates.TemplateResponse(
         request=request,
         name="index.html",
@@ -67,7 +79,8 @@ def index_page(request: Request, db: Session = Depends(get_db)):
             "stats": stats,
             "drug_presets": drug_presets,
             "status_presets": status_presets,
-            "active_nav": "home"
+            "active_nav": "home",
+            "local_ip": local_ip
         }
     )
 
@@ -77,6 +90,7 @@ def prescriptions_page(request: Request, db: Session = Depends(get_db)):
     """慢箋領藥提醒管理主頁面"""
     drug_presets = crud.get_presets(db, "drug")
     status_presets = crud.get_presets(db, "status")
+    local_ip = get_local_ip()
     return templates.TemplateResponse(
         request=request,
         name="prescriptions.html",
@@ -85,7 +99,8 @@ def prescriptions_page(request: Request, db: Session = Depends(get_db)):
             "drug_presets": drug_presets,
             "status_presets": status_presets,
             "today": date.today().isoformat(),
-            "active_nav": "prescriptions"
+            "active_nav": "prescriptions",
+            "local_ip": local_ip
         }
     )
 
@@ -95,6 +110,7 @@ def settings_page(request: Request, db: Session = Depends(get_db)):
     """設定與資料庫備份頁面"""
     drug_presets = crud.get_presets(db, "drug")
     status_presets = crud.get_presets(db, "status")
+    local_ip = get_local_ip()
     return templates.TemplateResponse(
         request=request,
         name="settings.html",
@@ -102,7 +118,8 @@ def settings_page(request: Request, db: Session = Depends(get_db)):
             "page_title": "系統設定與備份",
             "drug_presets": drug_presets,
             "status_presets": status_presets,
-            "active_nav": "settings"
+            "active_nav": "settings",
+            "local_ip": local_ip
         }
     )
 

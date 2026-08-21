@@ -81,14 +81,23 @@
         </nav>
 
         <!-- 今日日期與狀態 -->
-        <div class="flex items-center space-x-4">
+        <div class="flex items-center space-x-3">
+          {% if local_ip and local_ip != '127.0.0.1' %}
+          <div class="hidden lg:flex items-center space-x-1.5 text-xs text-brand-800 bg-brand-50 border border-brand-200 px-3 py-1.5 rounded-lg shadow-2xs">
+            <i data-lucide="network" class="w-3.5 h-3.5 text-brand-600"></i>
+            <span class="text-slate-500">其他電腦連線網址：</span>
+            <span class="font-mono font-bold text-brand-700 select-all">http://{{ local_ip }}:8000</span>
+          </div>
+          {% endif %}
+
           <div class="hidden sm:flex items-center space-x-2 text-xs text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full">
             <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
             <span id="current-datetime">載入中...</span>
           </div>
+
           <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
             <span class="w-1.5 h-1.5 mr-1.5 bg-emerald-500 rounded-full"></span>
-            內部本機運行中
+            服務運行中
           </span>
         </div>
 
